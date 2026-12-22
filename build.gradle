@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.141'
 }
 
-version = '0.5.0'
+version = '0.6.0'
 group = 'com.example.northwoods'
 base { archivesName = 'northwoodsambience' }
 
@@ -47,4 +47,7 @@ tasks.named('runServer') { standardInput = System.in }
 // Carry sound attribution with every distributed JAR.
 tasks.named('processResources') { from('CREDITS.md'); from('LICENSE') }
 
-tasks.named('test') { useJUnitPlatform() }
+tasks.named('test') {
+    useJUnitPlatform()
+    systemProperty 'northwoods.sources', file('src/main/java/com/example/northwoods').path
+}

@@ -1,4 +1,32 @@
-# Verification — Northwoods 0.5.0
+# Verification — Northwoods 0.6.0
+
+## 0.6.0 checks
+
+- Compilation and 36 JUnit tests: the 23 from 0.5.0 (one changed for the new ten-second
+  grace period) and 13 new ones for the fixes and additions, including a check that every
+  label, status reason and subtitle has an English translation.
+- `tools/verify_audio.py`: 19 events and 51 clip references pass. No audio files changed.
+- Two scripted runs of the development client with Dynamic Surroundings 0.4.5, in a flat
+  world with a built lake and a two-level cabin. All 46 checks passed with no errors in the
+  log. The script was temporary and is not in the mod. It covered:
+  - shore, boat and wading are outdoors, with lapping and hull water playing;
+  - owl and loon calls start, and an answer follows each;
+  - going underwater ends calls, and the timers and shared gap carry on afterwards;
+  - layers stop at a zero Ambient or Master slider, without retries, and return;
+  - cabin muffling, attic roof rain, and suppressed campfire and blast furnace crackle;
+  - settings from the command and the mod list factory, a slider change, and reset;
+  - pausing, Nether travel and return, resource reload, death and respawn, disconnect.
+- Sampling the surroundings took about 1.3 ms every two seconds and under 0.1 ms twice a
+  second in between, on the development PC.
+
+Not covered: listening (balance, how natural answers and hull water sound, loop seams),
+the Sound Lab tour, multiplayer servers, a moving boat, and other sound mods. The false
+shore/ridge, burning forest, sprinting and mineshaft fixes have rule tests or were made
+from reading the code, and were not reproduced in a running game.
+
+The rest of this page records the 0.5.0 checks, which were not repeated.
+
+# 0.5.0 record
 
 ## Automated checks
 

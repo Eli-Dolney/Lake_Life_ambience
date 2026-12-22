@@ -22,11 +22,23 @@ public final class NorthwoodsConfig {
     public static final ModConfigSpec.DoubleValue FROG_FREQUENCY;
 
     public static final ModConfigSpec.BooleanValue OCEAN_AS_LAKE;
-    public static final Category WIND, GULL, RAPTOR, MOSQUITO, CRICKETS, FIRE;
+    public static final Category LOON, FROG, OWL, WAVES, WIND, GULL, RAPTOR, MOSQUITO, CRICKETS, DAY_BEDS, FIRE, CREAKS;
+    public static final ModConfigSpec.BooleanValue ANSWERS, BOAT_WATER;
     public static final ModConfigSpec.BooleanValue CREAKS_ENABLED;
     public static final ModConfigSpec.DoubleValue CREAKS_VOLUME, CREAKS_FREQUENCY;
     public record Category(ModConfigSpec.BooleanValue enabled, ModConfigSpec.DoubleValue volume,
-            ModConfigSpec.DoubleValue frequency) {}
+            ModConfigSpec.DoubleValue frequency) {
+        /** Calls per eligible time; a category without a frequency control is always at 1. */
+        public double rate() { return frequency==null ? 1 : frequency.get(); }
+        public float level() { return volume.get().floatValue(); }
+        public boolean on() { return enabled.get() && volume.get()>0 && rate()>0 && MASTER_VOLUME.get()>0; }
+        /** The setting that silences this category, or the habitat reason when none does. */
+        public String block(String habitat) {
+            if (!enabled.get()) return "disabled";
+            if (volume.get()<=0 || MASTER_VOLUME.get()<=0) return "muted";
+            return rate()<=0 ? "frequency_zero" : habitat;
+        }
+    }
     private static Category category(ModConfigSpec.Builder builder, String name, double volume, boolean calls) {
         builder.push(name);
         Category category = new Category(builder.define("enabled",true),builder.defineInRange("volume",volume,0.0,1.0),
@@ -37,7 +49,7 @@ public final class NorthwoodsConfig {
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
-        builder.comment("Northwoods controls lake life, wind and crickets. Dynamic Surroundings supplies forest birds and acoustics.")
+        builder.comment("Northwoods controls lake life, owls, wind and crickets. Dynamic Surroundings supplies other forest birds and acoustics.")
             .push("general");
         MASTER_VOLUME = builder
             .comment("Master volume multiplier for all Northwoods-managed sounds (0.0 - 1.0).")
@@ -45,6 +57,7 @@ public final class NorthwoodsConfig {
         CABIN_MUFFLE = builder
             .comment("How much outdoor lake sounds are muffled when under a roof (0.0 - 1.0).")
             .defineInRange("cabinMuffle", 0.65, 0.0, 1.0);
+        ANSWERS = builder.comment("Let a second loon or owl sometimes answer from farther away.").define("callAnswers", true);
         builder.pop();
 
         builder.push("loon");
@@ -62,6 +75,7 @@ public final class NorthwoodsConfig {
         builder.push("waves");
         WAVES_ENABLED = builder.define("enabled", true);
         WAVES_VOLUME = builder.defineInRange("volume", 0.35, 0.0, 1.0);
+        BOAT_WATER = builder.comment("Soft water against the hull while sitting in a boat.").define("boatWater", true);
         builder.pop();
 
         builder.push("storm");
@@ -81,12 +95,18 @@ public final class NorthwoodsConfig {
         RAPTOR = category(builder,"raptors",0.55,true);
         MOSQUITO = category(builder,"mosquito",0.18,true);
         CRICKETS = category(builder,"crickets",0.3,false);
+        OWL = category(builder,"owls",0.5,true);
+        DAY_BEDS = category(builder,"dayBeds",1.0,false);
         FIRE = category(builder,"fire",0.28,false);
         builder.push("cabin");
         CREAKS_ENABLED = builder.define("creaksEnabled",true);
         CREAKS_VOLUME = builder.defineInRange("creaksVolume",0.12,0.0,1.0);
         CREAKS_FREQUENCY = builder.comment("Rare wood creaks; 0 disables scheduling.").defineInRange("creaksFrequency",1.0,0.0,3.0);
         builder.pop();
+        LOON = new Category(LOON_ENABLED,LOON_VOLUME,LOON_FREQUENCY);
+        FROG = new Category(FROG_ENABLED,FROG_VOLUME,FROG_FREQUENCY);
+        WAVES = new Category(WAVES_ENABLED,WAVES_VOLUME,null);
+        CREAKS = new Category(CREAKS_ENABLED,CREAKS_VOLUME,CREAKS_FREQUENCY);
         SPEC = builder.build();
     }
 

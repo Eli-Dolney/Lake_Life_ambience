@@ -65,6 +65,8 @@ public final class EnvironmentRules {
         return count >= 100 && broad >= 36;
     }
 
+    public static boolean buried(int feet, int lowestSurface) { return lowestSurface - feet >= 12; }
+
     public static float distanceGain(double distance, double range) {
         float t = (float)Math.max(0, Math.min(1, 1 - distance / range));
         return t * t * (3 - 2 * t);
@@ -132,6 +134,22 @@ public final class EnvironmentRules {
     }
     public static int delayTicks(int seconds, double frequency, int minimumSeconds) {
         return (int)Math.max(minimumSeconds*20,seconds*20/Math.max(0.001,frequency));
+    }
+
+    /** Owls hunt after dark in woods and bogs, winter included; they stay quiet in rain. */
+    public static String owlBlock(String common, boolean habitat, long time, boolean raining) {
+        if (!common.equals("none")) return common;
+        if (!habitat) return "no_woodland_or_bog";
+        if (time < 13500 || time >= 22500) return "outside_owl_hours";
+        return raining ? "rain" : "none";
+    }
+    /** Chance that a second bird answers. Loons mostly answer each other at dusk, night and dawn. */
+    public static float answerChance(boolean owl, boolean preferredHours) {
+        return owl ? 0.45f : preferredHours ? 0.4f : 0.1f;
+    }
+    /** Water against a boat hull: soft at rest, a little fuller under way. Speed is in blocks per tick. */
+    public static float hullGain(double speed) {
+        return 0.3f + 0.35f*(float)Math.max(0,Math.min(1,speed/0.35));
     }
 
     public static String loonBlock(String common, boolean lake, boolean emitter, boolean raining, String lakeReason) {

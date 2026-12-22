@@ -13,7 +13,6 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> LOON_TREMOLO = register("loon_tremolo");
     public static final DeferredHolder<SoundEvent, SoundEvent> LOON_YODEL = register("loon_yodel");
 
-    // Played by Dynamic Surroundings through dsconfigs
     public static final DeferredHolder<SoundEvent, SoundEvent> CRICKETS = register("crickets");
     public static final DeferredHolder<SoundEvent, SoundEvent> OWL_BARRED = register("owl_barred");
     public static final DeferredHolder<SoundEvent, SoundEvent> OWL_HORNED = register("owl_horned");
@@ -37,6 +36,15 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> WOOD_CREAK = register("wood_creak");
 
     private ModSounds() {}
+
+    /** Names accepted by /northwoods play, in registration order. */
+    public static java.util.List<String> names() {
+        return SOUND_EVENTS.getEntries().stream().map(sound -> sound.getId().getPath()).toList();
+    }
+    public static SoundEvent byName(String name) {
+        return SOUND_EVENTS.getEntries().stream().filter(sound -> sound.getId().getPath().equals(name))
+            .map(DeferredHolder::get).map(SoundEvent.class::cast).findFirst().orElse(null);
+    }
 
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUND_EVENTS.register(name, SoundEvent::createVariableRangeEvent);

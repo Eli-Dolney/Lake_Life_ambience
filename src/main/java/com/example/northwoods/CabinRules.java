@@ -24,6 +24,8 @@ public final class CabinRules {
     public static float approach(float current, float target) {
         return Math.abs(current-target)<0.0001f ? target : current+(target-current)*0.08f;
     }
+    /** Rain on the roof directly overhead, or fainter through an attic or upper floor. */
+    public static float roofRainGain(int airGap) { return airGap == 0 ? 1 : airGap <= 8 ? 0.55f : 0; }
     public static boolean creaks(boolean builtCover, int woodSources, boolean underwater, boolean cave) {
         return builtCover && woodSources > 0 && !underwater && !cave;
     }

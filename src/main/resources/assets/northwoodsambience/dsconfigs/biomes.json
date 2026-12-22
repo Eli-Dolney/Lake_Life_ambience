@@ -8,24 +8,12 @@
   },
   {
     "biomeSelector": "OVERWORLD && (TAIGA || CONIFEROUS || FOREST || BIRCH_FOREST || DECIDUOUS) && !(SWAMP || JUNGLE || HOT || DRY || SAVANNA || MOUNTAIN || SPOOKY)",
-    "_comment": "Northwoods forest: pine woods by day, crickets from dusk, silent snowy woods in winter",
+    "_comment": "Northwoods forest: owls moved to Northwoods, so the night chance is scaled to keep wolves and coyotes as rare as before.",
     "priority": 151,
     "acoustics": [
       {
         "factory": "dsurround:biome.forest.silent",
         "conditions": "weather.isNotRaining() && weather.canWaterFreeze() && !diurnal.isNight()"
-      },
-      {
-        "factory": "northwoodsambience:owl_barred",
-        "conditions": "weather.isNotRaining() && diurnal.isNight()",
-        "type": "mood",
-        "weight": 12
-      },
-      {
-        "factory": "northwoodsambience:owl_horned",
-        "conditions": "weather.isNotRaining() && diurnal.isNight()",
-        "type": "mood",
-        "weight": 3
       },
       {
         "factory": "dsurround:wolf",
@@ -57,7 +45,8 @@
         "type": "mood",
         "weight": 4
       }
-    ]
+    ],
+    "moodSoundChance": "lib.iif(diurnal.isNight(), 0.00086, 0.003)"
   },
   {
     "biomeSelector": "OVERWORLD && PLAINS && !(HOT || DRY || SAVANNA || MOUNTAIN)",
@@ -69,19 +58,6 @@
         "conditions": "weather.isNotRaining() && diurnal.isNight()",
         "type": "mood",
         "weight": 4
-      }
-    ]
-  },
-  {
-    "biomeSelector": "OVERWORLD && SWAMP && !(HOT || JUNGLE)",
-    "_comment": "Northwoods bog and marsh",
-    "priority": 151,
-    "acoustics": [
-      {
-        "factory": "northwoodsambience:owl_barred",
-        "conditions": "weather.isNotRaining() && diurnal.isNight()",
-        "type": "mood",
-        "weight": 8
       }
     ]
   },

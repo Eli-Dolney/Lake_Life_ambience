@@ -3,8 +3,6 @@ package com.example.northwoods;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
-
 public record EnvironmentSnapshot(
     long dayTime,
     boolean overworld,
@@ -26,10 +24,10 @@ public record EnvironmentSnapshot(
     boolean largeLake,
     BlockPos nearestShore,
     BlockPos farWater,
-    List<BlockPos> shoreline,
+    BlockPos answerWater,
     Vec3 playerPos,
     EnvironmentRules.Shelter shelter,
-    boolean roofExposed,
+    float roofRain,
     long lakeSampleAgeTicks,
     String lakeReason,
     EnvironmentRules.WaterKind waterKind,
@@ -42,6 +40,7 @@ public record EnvironmentSnapshot(
     long gameTime,
     ShelterSampler.Sample cover
 ) {
+    public boolean roofExposed() { return roofRain > 0; }
     public String wildlifeBlock() {
         return EnvironmentRules.wildlifeBlock(overworld, underwater, inCave, snowy);
     }
@@ -76,6 +75,10 @@ public record EnvironmentSnapshot(
         return EnvironmentRules.birdBlock(EnvironmentRules.wildlifeBlock(overworld,underwater,inCave,false),ridge || mountain || (exposure>=0.5f && grassyCover),
             !night(),raining() || thundering(),false);
     }
+    public String owlBlock() {
+        return EnvironmentRules.owlBlock(EnvironmentRules.wildlifeBlock(overworld,underwater,inCave,false),
+            wooded() || swamp,dayTime,raining());
+    }
     public String mosquitoBlock() {
         return EnvironmentRules.mosquitoBlock(wildlifeBlock(),wooded() || grassyCover || nearWater,
             underRoof,rainLevel,windStrength());
@@ -91,18 +94,6 @@ public record EnvironmentSnapshot(
 
     public boolean dawn() {
         return dayTime >= 22500 || dayTime < 1000;
-    }
-
-    public boolean cricketHours() {
-        return dayTime >= 12500 && dayTime < 23500;
-    }
-
-    public boolean owlHours() {
-        return dayTime >= 13500 && dayTime < 22500;
-    }
-
-    public boolean frogHours() {
-        return dayTime >= 12000 && dayTime < 22000;
     }
 
     public boolean loonPreferred() {

@@ -164,7 +164,7 @@
         "stream": false
       }
     ],
-    "subtitle": "subtitles.northwoodsambience.frog"
+    "subtitle": "subtitles.northwoodsambience.peeper"
   },
   "frog_croak": {
     "sounds": [
@@ -208,7 +208,7 @@
         "stream": true
       }
     ],
-    "subtitle": "subtitles.northwoodsambience.rain"
+    "subtitle": "subtitles.northwoodsambience.rain_roof"
   },
   "wind_breeze": {
     "sounds": [
@@ -226,7 +226,7 @@
         "stream": true
       }
     ],
-    "subtitle": "subtitles.northwoodsambience.wind"
+    "subtitle": "subtitles.northwoodsambience.wind_foliage"
   },
   "mosquito": {
     "sounds": [

@@ -48,6 +48,9 @@ public final class FadingLoopSound extends AbstractTickableSoundInstance {
         this.stopping = true;
     }
 
+    /** Ends the loop at once, for a muted sound category or a world change. */
+    public void halt() { stop(); }
+
     public void resume() { stopping = false; }
 
     public boolean isStopping() {

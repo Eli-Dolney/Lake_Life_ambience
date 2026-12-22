@@ -25,19 +25,20 @@ public final class EnvironmentSampler {
         if (mc.player == null || mc.level == null) return null;
         Level level = mc.level;
         BlockPos feet = mc.player.blockPosition();
-        if(!level.hasChunkAt(feet)) return null;
+        if(!ClientChunks.loaded(level,feet)) return null;
         long now = level.getGameTime();
         if (cacheClock.update(level, now, feet.getX(), feet.getY(), feet.getZ())) {
             lake = sampleLake(level, feet);
         }
         var holder = level.getBiome(feet);
         Biome biome = holder.value();
-        boolean sky = level.canSeeSky(feet);
+        boolean sky = ShelterSampler.openSky(level,feet);
         ShelterSampler.Sample cover = ShelterSampler.sample(level,feet);
-        boolean cave = cover.kind()==EnvironmentRules.Shelter.CAVE;
-        boolean built = cover.built();
+        // Mineshaft planks and stronghold bricks are roofs too, but there is no lake to hear down there.
+        boolean cave = cover.kind()==EnvironmentRules.Shelter.CAVE || cover.built() && buried(level,feet);
+        boolean built = cover.built() && !cave;
         int blocked = Math.round(cover.enclosure()*4);
-        var shelter = cover.kind();
+        var shelter = cave ? EnvironmentRules.Shelter.CAVE : cover.kind();
         boolean cold = biome.coldEnoughToSnow(feet);
         boolean rainHere = biome.getPrecipitationAt(feet) == Biome.Precipitation.RAIN;
         boolean swamp = holder.unwrapKey().map(k -> k.location().getPath().contains("swamp")).orElse(false);
@@ -51,16 +52,18 @@ public final class EnvironmentSampler {
             holder.is(BiomeTags.IS_FOREST), holder.is(BiomeTags.IS_TAIGA), swamp, cold,
             lake.nearestShore != null && lake.nearestShore.distSqr(feet) <= 24 * 24,
             biome.getBaseTemperature(), rainHere ? level.getRainLevel(1) : 0, level.getThunderLevel(1),
-            (float)mc.player.getY(), lake.columns, large, lake.nearestShore, lake.farWater, lake.shoreline,
-            mc.player.position(), shelter, cover.rainExposed() && rainHere, cacheClock.age(now),
+            (float)mc.player.getY(), lake.columns, large, lake.nearestShore, lake.farWater, lake.answerWater,
+            mc.player.position(), shelter, rainHere ? cover.roofRain() : 0, cacheClock.age(now),
             large ? "eligible" : kind.name().toLowerCase(java.util.Locale.ROOT),kind,lake.lakeShore,
             terrain.grassy,terrain.vegetation,holder.is(BiomeTags.IS_MOUNTAIN),terrain.exposure,terrain.ridge,now,cover);
     }
 
     private static BlockPos waterAt(Level level, int x, int z) {
         BlockPos probe = new BlockPos(x, level.getSeaLevel(), z);
-        if (!level.hasChunkAt(probe)) return null;
+        if (!ClientChunks.loaded(level,probe)) return null;
         BlockPos p = new BlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-1,z);
+        // A lily pad is part of the water surface, not a scrap of shore.
+        if (level.getBlockState(p).is(Blocks.LILY_PAD)) p = p.below();
         return level.getFluidState(p).is(FluidTags.WATER) ? p : null;
     }
 
@@ -69,6 +72,7 @@ public final class EnvironmentSampler {
         return cache.computeIfAbsent(key, k -> java.util.Optional.ofNullable(waterAt(level,x,z))).orElse(null);
     }
 
+    static final int SPACING = 4, REFINE = SPACING-1;
     private static LakeSample sampleLake(Level level, BlockPos origin) {
         int n = 25;
         BlockPos[][] positions = new BlockPos[n][n];
@@ -79,7 +83,7 @@ public final class EnvironmentSampler {
         int columns = 0;
         java.util.Map<Long, java.util.Optional<BlockPos>> waterCache = new java.util.HashMap<>();
         for (int x=0; x<n; x++) for (int z=0; z<n; z++) {
-            BlockPos p = cachedWater(level, waterCache, origin.getX()+(x-12)*4, origin.getZ()+(z-12)*4);
+            BlockPos p = cachedWater(level, waterCache, origin.getX()+(x-12)*SPACING, origin.getZ()+(z-12)*SPACING);
             if (p == null) continue;
             positions[x][z] = p; columns++;
             var b = level.getBiome(p);
@@ -92,16 +96,17 @@ public final class EnvironmentSampler {
             boolean edge = false;
             for (Direction dir : Direction.Plane.HORIZONTAL) {
                 int ex = p.getX() + dir.getStepX()*4, ez = p.getZ() + dir.getStepZ()*4;
-                if (level.hasChunkAt(new BlockPos(ex,p.getY(),ez)) && cachedWater(level,waterCache,ex,ez)==null) edge=true;
+                if (ClientChunks.loaded(level,new BlockPos(ex,p.getY(),ez)) && cachedWater(level,waterCache,ex,ez)==null) edge=true;
             }
             if (!edge) continue;
-            // Refine within the sampled cell so a narrow shoreline is not skipped by the grid.
-            for (int dx=-2; dx<=2; dx++) for (int dz=-2; dz<=2; dz++) {
+            // Refine right up to the neighbouring samples: with four-block spacing, a reach of two
+            // left one column between samples unchecked and could miss a straight shore entirely.
+            for (int dx=-REFINE; dx<=REFINE; dx++) for (int dz=-REFINE; dz<=REFINE; dz++) {
                 BlockPos w = cachedWater(level,waterCache,p.getX()+dx,p.getZ()+dz);
                 if (w == null) continue;
                 for (Direction dir : Direction.Plane.HORIZONTAL) {
                     BlockPos adjacent = w.relative(dir);
-                    if (level.hasChunkAt(adjacent) && cachedWater(level,waterCache,adjacent.getX(),adjacent.getZ()) == null) {
+                    if (ClientChunks.loaded(level,adjacent) && cachedWater(level,waterCache,adjacent.getX(),adjacent.getZ()) == null) {
                         shores.add(w); cellShores.computeIfAbsent(x*n+z,k -> new ArrayList<>()).add(w); break;
                     }
                 }
@@ -129,9 +134,15 @@ public final class EnvironmentSampler {
                 if (sd<bestLakeShore) { bestLakeShore=sd; lakeShore=candidate; }
             }
         }
+        // A second emitter well away from the first, so an answering loon is clearly another bird.
+        BlockPos answer = null; double apart = 28*28;
+        for (int x=0;x<n;x++) for (int z=0;z<n;z++) if (body[x][z]) {
+            double d=positions[x][z].distSqr(far);
+            if (d>=apart) { answer=positions[x][z]; apart=d; }
+        }
         BlockPos surface = new BlockPos(origin.getX(),level.getHeight(Heightmap.Types.WORLD_SURFACE,origin.getX(),origin.getZ())-1,origin.getZ());
         boolean frozen = columns==0 && (level.getBlockState(surface).is(Blocks.ICE) || level.getBlockState(surface).is(Blocks.FROSTED_ICE));
-        return new LakeSample(columns,EnvironmentRules.largeLake(body),shore,far,List.copyOf(shores),lakeShore,ocean,warmOcean,frozen);
+        return new LakeSample(columns,EnvironmentRules.largeLake(body),shore,far,answer,lakeShore,ocean,warmOcean,frozen);
     }
     private static boolean connectedWater(Level level, java.util.Map<Long, java.util.Optional<BlockPos>> cache,
             BlockPos a, BlockPos b) {
@@ -145,7 +156,7 @@ public final class EnvironmentSampler {
     }
 
     private record LakeSample(int columns, boolean large, BlockPos nearestShore, BlockPos farWater,
-            List<BlockPos> shoreline,BlockPos lakeShore,boolean ocean,boolean tropical,boolean frozen) {}
+            BlockPos answerWater,BlockPos lakeShore,boolean ocean,boolean tropical,boolean frozen) {}
 
     // Only CLIENT heightmaps arrive in chunk packets. NO_LEAVES is server-only in 1.21.1.
     static final Heightmap.Types TERRAIN_HEIGHTMAP=Heightmap.Types.MOTION_BLOCKING;
@@ -159,6 +170,15 @@ public final class EnvironmentSampler {
         }
         return height;
     }
+    /** True when the ground stands well above the listener here and on every side. */
+    private static boolean buried(Level level, BlockPos feet) {
+        int lowest=terrainHeight(level,feet);
+        for (int dx=-1; dx<=1; dx++) for (int dz=-1; dz<=1; dz++) {
+            BlockPos p=feet.offset(dx*24,0,dz*24);
+            if (ClientChunks.loaded(level,p)) lowest=Math.min(lowest,terrainHeight(level,p));
+        }
+        return EnvironmentRules.buried(feet.getY(),lowest);
+    }
     private record Terrain(float exposure, boolean ridge, boolean grassy, BlockPos vegetation) {}
     private static Terrain terrain(Level level, BlockPos feet, boolean builtRoof, boolean sky, int blocked, boolean mountain) {
         int open=0, samples=0, totalY=0, grass=0;
@@ -166,7 +186,7 @@ public final class EnvironmentSampler {
         for (int dx=-1; dx<=1; dx++) for (int dz=-1; dz<=1; dz++) {
             if (dx==0 && dz==0) continue;
             BlockPos p=feet.offset(dx*24,0,dz*24);
-            if (!level.hasChunkAt(p)) continue;
+            if (!ClientChunks.loaded(level,p)) continue;
             int height=terrainHeight(level,p);
             totalY+=height; samples++;
             if (height <= feet.getY()+3) open++;
@@ -177,7 +197,7 @@ public final class EnvironmentSampler {
             samples==0 ? 0 : feet.getY()-(double)totalY/samples);
         for (int dx=-8;dx<=8;dx+=4) for (int dz=-8;dz<=8;dz+=4) {
             BlockPos probe=feet.offset(dx,0,dz);
-            if (!level.hasChunkAt(probe)) continue;
+            if (!ClientChunks.loaded(level,probe)) continue;
             int h=level.getHeight(Heightmap.Types.WORLD_SURFACE,probe.getX(),probe.getZ())-1;
             if (Math.abs(h-feet.getY())>8) continue;
             BlockPos p=new BlockPos(probe.getX(),h,probe.getZ());
