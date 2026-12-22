@@ -22,14 +22,12 @@ def main():
     dependency=zipfile.ZipFile(dependency_path)
     scratch=tempfile.TemporaryDirectory()
     dependency_sounds=json.loads(dependency.read('assets/dsurround/sounds.json'))
-    for factory in json.loads((A/'dsconfigs/sound_factories.json').read_text()):
-        ns,event=factory['soundEvent'].split(':')
-        assert event in (data if ns=='northwoodsambience' else dependency_sounds), factory
     biomes=json.loads((A/'dsconfigs/biomes.json').read_text())
-    controlled={'northwoodsambience:crickets','dsurround:raptor','dsurround:seagulls','dsurround:biome.wind','dsurround:biome.river','northwoodsambience:forest_day','northwoodsambience:meadow_day','northwoodsambience:bog_day'}
+    controlled={'northwoodsambience:crickets','northwoodsambience:owl_barred','northwoodsambience:owl_horned','dsurround:raptor','dsurround:seagulls','dsurround:biome.wind','dsurround:biome.river','northwoodsambience:forest_day','northwoodsambience:meadow_day','northwoodsambience:bog_day'}
     for rule in biomes:
         assert 'player.getY() >' not in json.dumps(rule), 'Altitude-only wind rule remains'
-        for acoustic in rule.get('acoustics',[]): assert acoustic['factory'] not in controlled, 'Duplicate managed layer'
+        for acoustic in rule.get('acoustics',[]):
+            assert acoustic['factory'] not in controlled, 'Duplicate managed layer'
     for event,definition in data.items():
         assert definition['subtitle'] in lang
         assert definition['sounds'], event

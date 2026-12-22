@@ -3,7 +3,7 @@
 Close Minecraft. Extract `Northwoods-Sound-Lab-0.5.0.zip` and put the **Northwoods
 Sound Lab** folder (the one containing `level.dat`) into your Minecraft instance's
 `saves` folder. For CurseForge, use the profile's **Open Folder** command to find
-that instance. Install Northwoods 0.5.0 with NeoForge, Dynamic Surroundings and
+that instance. Install Northwoods 0.5.0 or newer with NeoForge, Dynamic Surroundings and
 Architectury in the same instance. Open **Northwoods Sound Lab** from Singleplayer.
 
 The world starts in Creative with cheats, at the central kiosk (240, 64, -16).
@@ -51,8 +51,8 @@ near each area's northwest corner returns to the kiosk. `/function northwoods_la
 6. Visit Winter and Ridge; then pause/resume, reload resources with F3+T, and
    return to the same listening spots. macOS may require Fn with function keys.
 
-Use `/northwoods status` for eligibility, opening direction, outdoor gain, active
-fire sources, roof position, and call timers. `/northwoods play fire_cozy` auditions
+Use `/northwoods status` for a summary, and `/northwoods debug` for opening
+direction, outdoor gain, active fire sources, roof position, and call timers. `/northwoods play fire_cozy` auditions
 the recording; actual fire replacement requires a lit block.
 
 The world builds once. Reopening it preserves edits. There is no automatic reset

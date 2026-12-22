@@ -92,7 +92,7 @@ public final class LakeLifeTest {
         assertFalse(scheduler.ready("gull",true,20,() -> 20,true));
         scheduler.tick(400);
         assertTrue(scheduler.ready("gull",true,20,() -> 20,true));
-        assertFalse(scheduler.ready("loon",false,20,() -> 200,true));
+        for(int i=0;i<10;i++) assertFalse(scheduler.ready("loon",false,20,() -> 200,true));
         assertFalse(scheduler.countdowns().containsKey("loon"));
         assertFalse(scheduler.ready("loon",true,20,() -> 200,true));
         scheduler.reset(); assertTrue(scheduler.countdowns().isEmpty());

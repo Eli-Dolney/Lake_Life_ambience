@@ -2,8 +2,7 @@
 
 Recordings are trimmed, split into individual calls, loudness-normalized and converted to mono Ogg Vorbis.
 
-Forest beds, thunder, woodpeckers, mourning doves, crows, gulls, bald eagles, red-tailed hawks, coyotes, wolves and the extra
-owl calls are played from Dynamic Surroundings' own library; see its
+Forest beds, thunder, woodpeckers, mourning doves, crows, gulls, bald eagles, red-tailed hawks, coyotes and wolves are played from Dynamic Surroundings' own library; see its
 [CREDITS.md](https://github.com/OreCruncher/DynamicSurroundingsFabric/blob/main/CREDITS.md).
 
 ## Recordings bundled in this mod (Wikimedia Commons)
@@ -103,6 +102,11 @@ when they play and their shelter gain; their recordings are not copied.
 Fish swimming and cod/salmon/pufferfish/tropical fish flop events reference the
 original Minecraft assets at 30% gain. No Minecraft recordings are copied or
 redistributed. Original variants, pitches and subtitles are retained.
+
+## Reuse in 0.6.0
+
+No recordings were added. Answering loons and owls reuse the credited calls above, played
+back slightly lower; water around boats reuses the `shore_waves` recordings.
 
 ## Code
 

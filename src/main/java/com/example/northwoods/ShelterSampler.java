@@ -19,7 +19,7 @@ public final class ShelterSampler {
         private final Level level;
         private final Map<BlockPos,BlockState> blocks=new HashMap<>();
         LevelView(Level level) { this.level=level; }
-        public boolean hasChunkAt(BlockPos p) { return level.hasChunkAt(p); }
+        public boolean hasChunkAt(BlockPos p) { return ClientChunks.loaded(level,p); }
         public boolean canSeeSky(BlockPos p) { return level.canSeeSky(p); }
         public BlockState getBlockState(BlockPos p) { return blocks.computeIfAbsent(p.immutable(),level::getBlockState); }
         public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p) { return level.getFluidState(p); }
@@ -28,15 +28,30 @@ public final class ShelterSampler {
         public int getMinBuildHeight() { return level.getMinBuildHeight(); }
     }
     public static Sample sample(Level level, BlockPos feet) { return sample(new LevelView(level),feet); }
+    public static boolean openSky(Level level, BlockPos feet) { return openSky(new LevelView(level),feet); }
+    /**
+     * Water dims sky light, and mud or soul sand swallows the feet, so the feet block alone would
+     * call a wading, swimming or boating player underground. Look from the head and the water surface too.
+     */
+    static boolean openSky(World level, BlockPos feet) {
+        BlockPos p=feet;
+        for(int i=0;i<8;i++) {
+            if(level.canSeeSky(p)) return true;
+            if(i>0 && level.getBlockState(p).getFluidState().isEmpty()) return false;
+            p=p.above();
+        }
+        return false;
+    }
     public record Sample(EnvironmentRules.Shelter kind, float enclosure, float opening,
-            String openingDirection, BlockPos roof, boolean rainExposed, List<BlockPos> wood) {
+            String openingDirection, BlockPos roof, float roofRain, List<BlockPos> wood) {
+        public boolean rainExposed() { return roofRain>0; }
         public boolean built() { return kind==EnvironmentRules.Shelter.CABIN || kind==EnvironmentRules.Shelter.OPEN_SHELTER; }
     }
     private record Cover(BlockPos pos, boolean built, boolean log, boolean leaves) {}
     private record Ray(BlockPos hit, double outdoorDistance) {}
 
     static Sample sample(World level, BlockPos feet) {
-        if(!level.hasChunkAt(feet)) return new Sample(EnvironmentRules.Shelter.CAVE,1,0,"none",null,false,List.of());
+        if(!level.hasChunkAt(feet)) return new Sample(EnvironmentRules.Shelter.CAVE,1,0,"none",null,0,List.of());
         Vec3 eye = new Vec3(feet.getX()+0.5, feet.getY()+1.35, feet.getZ()+0.5);
         Set<BlockPos> wood = new LinkedHashSet<>();
         int blocked=0, woodWalls=0;
@@ -84,11 +99,11 @@ public final class ShelterSampler {
         boolean floor=crafted(level.getBlockState(feet.below()));
         boolean logBuilding=CabinRules.logRoof(logs,woodWalls,floor);
         var kind=CabinRules.classify(center.built,center.log,logBuilding,center.leaves,
-            !level.canSeeSky(feet)&&!center.built&&!center.log&&!center.leaves,enclosure);
+            !openSky(level,feet)&&!center.built&&!center.log&&!center.leaves,enclosure);
         boolean built=kind==EnvironmentRules.Shelter.CABIN || kind==EnvironmentRules.Shelter.OPEN_SHELTER;
         if(!built) { wood.clear(); opening=0; }
         BlockPos roof=built ? center.pos : null;
-        boolean exposed=roof!=null && rainExposed(level,roof);
+        float exposed=roof==null ? 0 : roofRain(level,roof);
         String direction=opening==0 ? "none" : Math.abs(openingVector.x)>Math.abs(openingVector.z)
             ? (openingVector.x>0 ? "east":"west") : (openingVector.z>0 ? "south":"north");
         return new Sample(kind,enclosure,opening,direction,roof,exposed,List.copyOf(wood));
@@ -139,15 +154,18 @@ public final class ShelterSampler {
         }
         return new Cover(null,false,false,false);
     }
-    private static boolean rainExposed(World level, BlockPos roof) {
-        BlockPos top=roof;
-        for(int i=0;i<16 && top.getY()+1<level.getMaxBuildHeight();i++) {
-            BlockPos above=top.above(); BlockState s=level.getBlockState(above);
-            if(s.isAir()) return level.canSeeSky(above);
-            if(s.is(BlockTags.LEAVES) || !(crafted(s)||s.is(BlockTags.LOGS))) return false;
-            top=above;
+    /** Follows the building upward: through solid roof layers, and across an attic or upper floor. */
+    private static float roofRain(World level, BlockPos roof) {
+        int gap=0;
+        BlockPos p=roof;
+        for(int i=0;i<24 && p.getY()+1<level.getMaxBuildHeight();i++) {
+            p=p.above(); BlockState s=level.getBlockState(p);
+            if(crafted(s) || s.is(BlockTags.LOGS)) continue;
+            if(!s.getCollisionShape(level,p).isEmpty()) return 0;
+            if(level.canSeeSky(p)) return CabinRules.roofRainGain(gap);
+            if(++gap>8) return 0;
         }
-        return false;
+        return 0;
     }
     private static boolean constructed(World level,BlockPos p) {
         if(!level.hasChunkAt(p)) return false;
@@ -158,11 +176,19 @@ public final class ShelterSampler {
             ||s.is(BlockTags.WOODEN_SLABS)||s.is(BlockTags.WOODEN_FENCES);
     }
     private static boolean crafted(BlockState s) {
-        String id=BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
-        return s.is(BlockTags.PLANKS)||s.is(BlockTags.WOODEN_STAIRS)||s.is(BlockTags.WOODEN_SLABS)
-            ||s.is(BlockTags.WOODEN_TRAPDOORS)||id.contains("glass")||id.contains("brick")
+        return s.is(BlockTags.PLANKS)||s.is(BlockTags.STAIRS)||s.is(BlockTags.SLABS)||s.is(BlockTags.WOODEN_STAIRS)
+            ||s.is(BlockTags.WOODEN_SLABS)||s.is(BlockTags.TRAPDOORS)||s.is(BlockTags.WOODEN_TRAPDOORS)
+            ||CRAFTED_NAMES.computeIfAbsent(s.getBlock(),b->craftedName(BuiltInRegistries.BLOCK.getKey(b).getPath()));
+    }
+    private static final Map<net.minecraft.world.level.block.Block,Boolean> CRAFTED_NAMES=new IdentityHashMap<>();
+    /** Building materials by name, so modded bricks and glass count; ores and raw blocks do not. */
+    static boolean craftedName(String id) {
+        if(id.endsWith("_ore")||id.startsWith("raw_")) return false;
+        return id.contains("glass")||id.contains("brick")
             ||id.contains("cobblestone")||id.contains("copper")||id.contains("terracotta")
             ||id.contains("concrete")||id.contains("polished")||id.contains("tile")
-            ||id.contains("iron_block")||id.contains("wool")||id.contains("quartz");
+            ||id.contains("iron_block")||id.contains("wool")||id.contains("quartz")
+            ||id.contains("smooth_stone")||id.contains("smooth_sandstone")||id.contains("smooth_red_sandstone")
+            ||id.startsWith("cut_")||id.startsWith("chiseled_");
     }
 }

@@ -16,14 +16,22 @@ import java.util.function.Supplier;
 public final class ResponsiveCallSound extends AbstractTickableSoundInstance {
     private final Supplier<Float> gain;
     private final ResourceLocation clip;
-    public ResponsiveCallSound(SoundEvent event, Vec3 at, Supplier<Float> gain, ResourceLocation clip) {
+    private boolean fading;
+    public ResponsiveCallSound(SoundEvent event, Vec3 at, Supplier<Float> gain, ResourceLocation clip, float pitch) {
         super(event,SoundSource.AMBIENT,SoundInstance.createUnseededRandom());
-        this.gain=gain; this.clip=clip;
-        x=at.x; y=at.y; z=at.z; volume=gain.get(); pitch=1;
+        this.gain=gain; this.clip=clip; this.pitch=pitch;
+        x=at.x; y=at.y; z=at.z; volume=clamp(gain.get());
         attenuation=SoundInstance.Attenuation.NONE;
     }
+    private static float clamp(float v) { return Math.max(0,Math.min(1,v)); }
+    /** Ends the call over about half a second instead of cutting the recording off. */
+    public void fadeOut() { fading=true; }
     @Override public boolean canStartSilent() { return true; }
-    @Override public void tick() { volume=CabinRules.approach(volume,Math.max(0,Math.min(1,gain.get()))); }
+    @Override public void tick() {
+        if(!fading) { volume=CabinRules.approach(volume,clamp(gain.get())); return; }
+        volume*=0.65f;
+        if(volume<0.003f) { volume=0; stop(); }
+    }
     @Override public WeighedSoundEvents resolve(SoundManager manager) {
         var events=super.resolve(manager);
         if(clip!=null && events!=null) sound=new Sound(clip,ConstantFloat.of(1),ConstantFloat.of(1),1,Sound.Type.FILE,false,false,16);

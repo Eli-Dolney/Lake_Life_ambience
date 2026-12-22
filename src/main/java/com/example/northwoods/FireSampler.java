@@ -8,16 +8,28 @@ import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import java.util.*;
 
-/** Amortized 33x17x33 scan, with active sources revalidated every tick. */
+/** Amortized scan of the audible sphere, nearest blocks first, with active sources revalidated every tick. */
 public final class FireSampler {
-    private BlockPos origin;
+    static final int RADIUS=16, HEIGHT=8, BUDGET=512;
+    /** Vanilla crackles that the recorded fire stands in for. */
+    static final Set<String> REPLACED=Set.of("block.campfire.crackle","block.fire.ambient","block.furnace.fire_crackle",
+        "block.blastfurnace.fire_crackle","block.smoker.smoke");
+    static final List<BlockPos> OFFSETS=offsets();
+    private BlockPos origin, groupedFrom;
     private int cursor;
     private final List<BlockPos> pending=new ArrayList<>();
-    private List<BlockPos> found=List.of();
-    public void reset() { origin=null; cursor=0; pending.clear(); found=List.of(); }
+    private List<BlockPos> found=List.of(), grouped=List.of();
+    private List<List<BlockPos>> groups=List.of();
+    private static List<BlockPos> offsets() {
+        List<BlockPos> offsets=new ArrayList<>();
+        for(int y=-HEIGHT;y<=HEIGHT;y++) for(int z=-RADIUS;z<=RADIUS;z++) for(int x=-RADIUS;x<=RADIUS;x++)
+            if(x*x+y*y+z*z<RADIUS*RADIUS) offsets.add(new BlockPos(x,y,z));
+        offsets.sort(Comparator.comparingDouble(p->p.distSqr(BlockPos.ZERO)));
+        return List.copyOf(offsets);
+    }
+    public void reset() { origin=null; groupedFrom=null; cursor=0; pending.clear(); found=List.of(); grouped=List.of(); groups=List.of(); }
     public static boolean lit(Level level,BlockPos p) {
-        if(!level.hasChunkAt(p)) return false;
-        return isLit(level.getBlockState(p));
+        return ClientChunks.loaded(level,p) && isLit(level.getBlockState(p));
     }
     static boolean isLit(net.minecraft.world.level.block.state.BlockState s) {
         return s.is(BlockTags.FIRE) || (s.getBlock() instanceof CampfireBlock || s.is(Blocks.FURNACE)
@@ -26,16 +38,18 @@ public final class FireSampler {
     }
     public List<List<BlockPos>> tick(Level level, BlockPos listener) {
         if(origin==null || origin.distSqr(listener)>=64) { origin=listener.immutable(); cursor=0; pending.clear(); }
-        int total=33*17*33;
-        for(int n=0;n<512 && cursor<total;n++,cursor++) {
-            int x=cursor%33-16,z=cursor/33%33-16,y=cursor/(33*33)-8;
-            BlockPos p=origin.offset(x,y,z);
-            if(x*x+y*y+z*z<=256 && lit(level,p)) pending.add(p);
+        for(int n=0;n<BUDGET && cursor<OFFSETS.size();n++,cursor++) {
+            BlockPos p=origin.offset(OFFSETS.get(cursor));
+            if(lit(level,p)) pending.add(p);
         }
-        if(cursor==total) { found=List.copyOf(pending); pending.clear(); cursor=0; origin=listener.immutable(); }
-        found=found.stream().filter(p -> p.distSqr(listener)<256 && lit(level,p)).toList();
-        var groups=FireGroups.nearest(found.stream().map(p->new FireGroups.Point(p.getX(),p.getY(),p.getZ())).toList(),
-            new FireGroups.Point(listener.getX(),listener.getY(),listener.getZ()));
-        return groups.stream().map(g->g.stream().map(p->new BlockPos(p.x(),p.y(),p.z())).toList()).toList();
+        if(cursor==OFFSETS.size()) { found=List.copyOf(pending); pending.clear(); cursor=0; origin=listener.immutable(); }
+        List<BlockPos> live=found.stream().filter(p -> p.distSqr(listener)<RADIUS*RADIUS && lit(level,p)).toList();
+        if(!live.equals(grouped) || !listener.equals(groupedFrom)) {
+            grouped=live; groupedFrom=listener.immutable();
+            groups=FireGroups.nearest(live.stream().map(p->new FireGroups.Point(p.getX(),p.getY(),p.getZ())).toList(),
+                new FireGroups.Point(listener.getX(),listener.getY(),listener.getZ()))
+                .stream().map(g->g.stream().map(p->new BlockPos(p.x(),p.y(),p.z())).toList()).toList();
+        }
+        return groups;
     }
 }

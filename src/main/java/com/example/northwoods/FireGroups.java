@@ -4,9 +4,11 @@ import java.util.*;
 
 /** Connected fire clusters, capped by distance rather than scan order. */
 public final class FireGroups {
+    private FireGroups() {}
     public record Point(int x,int y,int z) {
         public double distanceSquared(Point p) { return (double)(x-p.x)*(x-p.x)+(double)(y-p.y)*(y-p.y)+(double)(z-p.z)*(z-p.z); }
     }
+    private static final int REACH=3;
     public static List<List<Point>> nearest(List<Point> points, Point listener) {
         Set<Point> remaining=new HashSet<>(points);
         List<List<Point>> groups=new ArrayList<>();
@@ -16,8 +18,12 @@ public final class FireGroups {
             Point first=remaining.iterator().next(); remaining.remove(first); queue.add(first);
             while(!queue.isEmpty()) {
                 Point point=queue.remove(); group.add(point);
-                List<Point> adjacent=remaining.stream().filter(p -> p.distanceSquared(point)<=9).toList();
-                remaining.removeAll(adjacent); queue.addAll(adjacent);
+                // Neighbour lookup keeps a burning forest linear; comparing every pair was quadratic.
+                for(int dx=-REACH;dx<=REACH;dx++) for(int dy=-REACH;dy<=REACH;dy++) for(int dz=-REACH;dz<=REACH;dz++) {
+                    if(dx*dx+dy*dy+dz*dz>REACH*REACH) continue;
+                    Point near=new Point(point.x+dx,point.y+dy,point.z+dz);
+                    if(remaining.remove(near)) queue.add(near);
+                }
             }
             group.sort(order); groups.add(List.copyOf(group));
         }
